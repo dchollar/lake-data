@@ -57,11 +57,11 @@
 <form action="/page/measurementFileUpload" enctype="multipart/form-data" method="POST">
     <div class="container-fluid text-center">
         <div class="row content">
-            <div class="col-sm-12 text-left" id="resultDiv">
+            <div class="col-sm-12 text-start" id="resultDiv">
                 <div class="container-fluid">
                     <span class="bg-danger text-white" id="message" th:text="${errorMessage}"></span><br>
 
-                    <div class="row form-group" id="siteSelectionDiv">
+                    <div class="row mb-3" id="siteSelectionDiv">
                         <div class="col-sm-2">
                             <label for="sitesChoice">Site:</label>
                         </div>
@@ -73,7 +73,7 @@
                         </div>
                     </div>
 
-                    <div class="row form-group" id="locationSelectionDiv">
+                    <div class="row mb-3" id="locationSelectionDiv">
                         <div class="col-sm-2"><label for="locationsChoice">Location:</label></div>
                         <div class="col-sm-4">
                             <select class="form-control" id="locationsChoice" name="locationsChoice" required="required">
@@ -82,7 +82,7 @@
                         </div>
                     </div>
 
-                    <div class="row form-group" id="fileUploadDiv">
+                    <div class="row mb-3" id="fileUploadDiv">
                         <div class="col-sm-2">
                             <label for="dataFile">Data file from sensor:</label>
                         </div>
@@ -91,7 +91,7 @@
                         </div>
                     </div>
 
-                    <div class="row form-group pt-3" id="submitSelectionDiv">
+                    <div class="row mb-3 pt-3" id="submitSelectionDiv">
                         <input class="btn btn-primary" id='submitButton' name='submitButton' type="submit" value="Submit"/>
                     </div>
                 </div>

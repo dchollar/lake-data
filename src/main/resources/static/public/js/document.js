@@ -107,7 +107,7 @@ function buildResultDiv(documents) {
                     let headerStyle = 4 + headerCount;
                     let divName = 'a_' + header.replace(/\s+/g, '') + counter + '_div';
                     html += '<li class="list-group-item">';
-                    html += '<a href="#' + divName + '" data-parent="#accordion" data-toggle="collapse">';
+                    html += '<a href="#' + divName + '" data-bs-parent="#accordion" data-bs-toggle="collapse">';
                     html += '<h' + headerStyle + '>' + header + '</h' + headerStyle + '>';
                     html += '</a>';
                     html += '<div class="collapse list-group-flush" id="' + divName + '">';
