@@ -1,87 +1,67 @@
-$(function () {
-    $("#message").text("").hide();
+appReady(async function () {
+    hideMessage();
+    const baseUri = appBaseUri("page/");
+    try {
+        const characteristicTypes = await requestJson(baseUri + "api/characteristicTypes");
+        const types = selectValues(characteristicTypes);
 
-    const baseUri = location.href.substring(0, location.href.indexOf('page/'));
-
-    $.get(baseUri + "api/characteristicTypes").done(function (characteristicTypes) {
-
-        $("#jsGrid").jsGrid({
-
-            height: "auto",
-
-            width: "100%",
-
-            filtering: false,
-            editing: true,
-            inserting: true,
-            sorting: true,
-            paging: false,
-            autoload: true,
-
-            controller: {
-                loadData: function (filter) {
-                    $("#message").text("").hide();
-                    return $.ajax({
-                        async: false,
-                        type: "GET",
-                        url: baseUri + "api/characteristics",
-                        data: filter,
-                        error: function (xhr) {
-                            $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                        }
-                    });
-                },
-
-                insertItem: function (item) {
-                    $("#message").text("").hide();
-                    return $.ajax({
-                        async: false,
-                        type: "POST",
-                        url: baseUri + "api/characteristics",
-                        contentType: 'application/json; charset=UTF-8',
-                        data: JSON.stringify(item),
-                        error: function (xhr) {
-                            $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                        }
-                    });
-                },
-
-                updateItem: function (item) {
-                    $("#message").text("").hide();
-                    return $.ajax({
-                        async: false,
-                        type: "PUT",
-                        url: baseUri + "api/characteristics/" + item.id,
-                        contentType: 'application/json; charset=UTF-8',
-                        data: JSON.stringify(item),
-                        error: function (xhr) {
-                            $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                        }
-                    });
-                },
-
-                deleteItem: function (item) {
-                    $("#message").text("").hide();
-                    return $.ajax({
-                        async: false,
-                        type: "DELETE",
-                        url: baseUri + "api/characteristics/" + item.id,
-                        error: function (xhr) {
-                            $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                        }
-                    });
-                },
-            },
-
-            fields: [
-                {title: "Id", name: "id", type: "number", width: 75, visible: false},
-                {title: "Units", name: "unitDescription", type: "text", width: 75, validate: "required"},
-                {title: "Description", name: "description", type: "text", width: 300, validate: "required"},
-                {title: "Symbol", name: "shortDescription", type: "text", width: 75, validate: "required"},
-                {title: "Depth Profile", name: "enableDepth", type: "checkbox", width: 75},
-                {title: "Type", name: "type", validate: "required", type: "select", items: characteristicTypes, valueField: "id", textField: "name", valueType: "string"},
-                {type: "control"}
-            ]
+        const table = new Tabulator("#tabulatorCharacteristic", {
+            ajaxURL: baseUri + "api/characteristics",
+            ajaxConfig: "GET",
+            layout: "fitColumns",
+            height: "500px",
+            addRowPos: "top",
+            placeholder: "No characteristics found",
+            columns: [
+                {title: "Id", field: "id", visible: false},
+                {title: "Units", field: "unitDescription", width: 100, editor: "input", validator: "required"},
+                {title: "Description", field: "description", minWidth: 300, editor: "input", validator: "required"},
+                {title: "Symbol", field: "shortDescription", width: 100, editor: "input", validator: "required"},
+                {title: "Depth Profile", field: "enableDepth", width: 120, hozAlign: "center", formatter: "tickCross", editor: "tickCross"},
+                {title: "Type", field: "type", width: 120, editor: "select", editorParams: {values: types}, validator: "required"},
+                tabulatorActions(saveRow, deleteRow)
+            ],
+            ajaxError: showGridError
         });
-    });
+
+        elementById("addCharacteristic").addEventListener("click", function () {
+            table.addRow({
+                unitDescription: "",
+                description: "",
+                shortDescription: "",
+                enableDepth: false,
+                type: ""
+            }, true);
+        });
+
+        async function saveRow(row) {
+            const data = row.getData();
+            const method = data.id ? "PUT" : "POST";
+            const url = data.id ? baseUri + "api/characteristics/" + data.id : baseUri + "api/characteristics";
+            try {
+                const saved = await requestJson(url, jsonOptions(method, data));
+                hideMessage();
+                row.update(saved);
+            } catch (error) {
+                showRequestError(error);
+            }
+        }
+
+        async function deleteRow(row) {
+            const data = row.getData();
+            if (!data.id) {
+                await row.delete();
+                return;
+            }
+            try {
+                await requestJson(baseUri + "api/characteristics/" + data.id, {method: "DELETE"});
+                hideMessage();
+                await row.delete();
+            } catch (error) {
+                showRequestError(error);
+            }
+        }
+    } catch (error) {
+        showRequestError(error);
+    }
 });

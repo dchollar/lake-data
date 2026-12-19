@@ -1,89 +1,60 @@
-$(function () {
-    $("#message").text("").hide();
+appReady(function () {
+    hideMessage();
+    const endpoint = appBaseUri("page/") + "api/reporters";
 
-    const baseUri = location.href.substring(0, location.href.indexOf('page/'));
-
-    $("#jsGrid").jsGrid({
-
-        height: "auto",
-        width: "100%",
-
-        filtering: false,
-        editing: true,
-        inserting: true,
-        sorting: true,
-        paging: false,
-        autoload: true,
-
-        controller: {
-            loadData: function (filter) {
-                $("#message").text("").hide();
-                return $.ajax({
-                    async: false,
-                    type: "GET",
-                    url: baseUri + "api/reporters",
-                    data: filter,
-                    error: function (xhr) {
-                        $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                    }
-                });
-            },
-
-            insertItem: function (item) {
-                $("#message").text("").hide();
-                return $.ajax({
-                    async: false,
-                    type: "POST",
-                    url: baseUri + "api/reporters",
-                    contentType: 'application/json; charset=UTF-8',
-                    data: JSON.stringify(item),
-                    error: function (xhr) {
-                        $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                    }
-                });
-            },
-
-            updateItem: function (item) {
-                $("#message").text("").hide();
-                return $.ajax({
-                    async: false,
-                    type: "PUT",
-                    url: baseUri + "api/reporters/" + item.id,
-                    contentType: 'application/json; charset=UTF-8',
-                    data: JSON.stringify(item),
-                    error: function (xhr) {
-                        $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                    }
-                });
-            },
-
-            deleteItem: function (item) {
-                $("#message").text("").hide();
-                return $.ajax({
-                    async: false,
-                    type: "DELETE",
-                    url: baseUri + "api/reporters/" + item.id,
-                    error: function (xhr) {
-                        $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                    }
-                });
-            },
-        },
-
-        fields: [
-            {title: "Id", name: "id", type: "number", visible: false},
-            {title: "First Name", name: "firstName", type: "text", width: 100, validate: "required"},
-            {title: "Last Name", name: "lastName", type: "text", width: 100, validate: "required"},
-            {title: "Email Address", name: "emailAddress", type: "text", width: 300, validate: "required"},
-            {title: "User Name", name: "username", type: "text", width: 100, validate: "required"},
-            {title: "Password", name: "password", type: "text", width: 100},
-            {title: "Enabled", name: "enabled", type: "checkbox", width: 100},
-            {title: "ROLE REPORTER", name: "roleReporter", type: "checkbox", width: 100},
-            {title: "ROLE DOCUMENT ADMIN", name: "roleDocumentAdmin", type: "checkbox", width: 100},
-            {title: "ROLE SYSTEM ADMIN", name: "roleAdmin", type: "checkbox", width: 100},
-            {type: "control"}
+    const table = new Tabulator("#tabulatorUser", {
+        ajaxURL: endpoint,
+        layout: "fitDataTable",
+        height: "500px",
+        addRowPos: "top",
+        placeholder: "No users found",
+        ajaxError: showGridError,
+        columns: [
+            {title: "Id", field: "id", visible: false},
+            {title: "First Name", field: "firstName", editor: "input", validator: "required"},
+            {title: "Last Name", field: "lastName", editor: "input", validator: "required"},
+            {title: "Email Address", field: "emailAddress", minWidth: 220, editor: "input", validator: "required"},
+            {title: "User Name", field: "username", editor: "input", validator: "required"},
+            {title: "Password", field: "password", width: 120, editor: "input"},
+            {title: "Enabled", field: "enabled", hozAlign: "center", formatter: "tickCross", editor: "tickCross"},
+            {title: "ROLE REPORTER", field: "roleReporter", hozAlign: "center", formatter: "tickCross", editor: "tickCross"},
+            {title: "ROLE DOCUMENT ADMIN", field: "roleDocumentAdmin", hozAlign: "center", formatter: "tickCross", editor: "tickCross"},
+            {title: "ROLE SYSTEM ADMIN", field: "roleAdmin", hozAlign: "center", formatter: "tickCross", editor: "tickCross"},
+            tabulatorActions(saveRow, deleteRow)
         ]
     });
 
-})
-;
+    elementById("addUser").addEventListener("click", function () {
+        table.addRow({
+            firstName: "", lastName: "", emailAddress: "", username: "", password: "",
+            enabled: true, roleReporter: false, roleDocumentAdmin: false, roleAdmin: false
+        }, true);
+    });
+
+    async function saveRow(row) {
+        const data = row.getData();
+        try {
+            const saved = await requestJson(data.id ? endpoint + "/" + data.id : endpoint,
+                jsonOptions(data.id ? "PUT" : "POST", data));
+            hideMessage();
+            row.update(saved);
+        } catch (error) {
+            showRequestError(error);
+        }
+    }
+
+    async function deleteRow(row) {
+        const data = row.getData();
+        if (!data.id) {
+            await row.delete();
+            return;
+        }
+        try {
+            await requestJson(endpoint + "/" + data.id, {method: "DELETE"});
+            hideMessage();
+            await row.delete();
+        } catch (error) {
+            showRequestError(error);
+        }
+    }
+});

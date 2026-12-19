@@ -1,84 +1,53 @@
-$(function () {
-    $("#message").text("").hide();
+appReady(function () {
+    hideMessage();
+    const baseUri = appBaseUri("page/");
+    const endpoint = baseUri + "api/fundingSources";
 
-    const baseUri = location.href.substring(0, location.href.indexOf('page/'));
-
-    $("#jsGrid").jsGrid({
-
-        height: "auto",
-        width: "100%",
-
-        filtering: false,
-        editing: true,
-        inserting: true,
-        sorting: true,
-        paging: false,
-        autoload: true,
-
-        controller: {
-            loadData: function (filter) {
-                $("#message").text("").hide();
-                return $.ajax({
-                    async: false,
-                    type: "GET",
-                    url: baseUri + "public/api/fundingSources",
-                    data: filter,
-                    error: function (xhr) {
-                        $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                    }
-                });
-            },
-
-            insertItem: function (item) {
-                $("#message").text("").hide();
-                return $.ajax({
-                    async: false,
-                    type: "POST",
-                    url: baseUri + "api/fundingSources",
-                    contentType: 'application/json; charset=UTF-8',
-                    data: JSON.stringify(item),
-                    error: function (xhr) {
-                        $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                    }
-                });
-            },
-
-            updateItem: function (item) {
-                $("#message").text("").hide();
-                return $.ajax({
-                    async: false,
-                    type: "PUT",
-                    url: baseUri + "api/fundingSources/" + item.id,
-                    contentType: 'application/json; charset=UTF-8',
-                    data: JSON.stringify(item),
-                    error: function (xhr) {
-                        $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                    }
-                });
-            },
-
-            deleteItem: function (item) {
-                $("#message").text("").hide();
-                return $.ajax({
-                    async: false,
-                    type: "DELETE",
-                    url: baseUri + "api/fundingSources/" + item.id,
-                    error: function (xhr) {
-                        $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                    }
-                });
-            },
-        },
-
-        fields: [
-            {title: "Id", name: "id", type: "number", visible: false},
-            {title: "Name", name: "name", type: "text", width: 100, validate: "required"},
-            {title: "Description", name: "description", type: "text", width: 200, validate: "required"},
-            {title: "Start Date", name: "startDate", type: "text", width: 100, validate: "required"},
-            {title: "End Date", name: "endDate", type: "text", width: 100, validate: "required"},
-            {type: "control"}
+    const table = new Tabulator("#tabulatorFundingSource", {
+        ajaxURL: baseUri + "public/api/fundingSources",
+        layout: "fitColumns",
+        height: "500px",
+        addRowPos: "top",
+        placeholder: "No funding sources found",
+        ajaxError: showGridError,
+        columns: [
+            {title: "Id", field: "id", visible: false},
+            {title: "Name", field: "name", width: 140, editor: "input", validator: "required"},
+            {title: "Description", field: "description", minWidth: 250, editor: "input", validator: "required"},
+            {title: "Start Date", field: "startDate", width: 130, editor: "input", validator: "required"},
+            {title: "End Date", field: "endDate", width: 130, editor: "input", validator: "required"},
+            tabulatorActions(saveRow, deleteRow)
         ]
     });
 
-})
-;
+    elementById("addFundingSource").addEventListener("click", function () {
+        table.addRow({name: "", description: "", startDate: "", endDate: ""}, true);
+    });
+
+    async function saveRow(row) {
+        const data = row.getData();
+        try {
+            const saved = await requestJson(data.id ? endpoint + "/" + data.id : endpoint,
+                jsonOptions(data.id ? "PUT" : "POST", data));
+            hideMessage();
+            row.update(saved);
+        } catch (error) {
+            showRequestError(error);
+        }
+    }
+
+    async function deleteRow(row) {
+        const data = row.getData();
+        if (!data.id) {
+            await row.delete();
+            return;
+        }
+        try {
+            await requestJson(endpoint + "/" + data.id, {method: "DELETE"});
+            hideMessage();
+            await row.delete();
+        } catch (error) {
+            showRequestError(error);
+        }
+    }
+});

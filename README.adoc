@@ -43,9 +43,8 @@ http://localhost:8081/swagger-ui/
 * Spring Security
 * MySQL
 * ThymeLeaf
-* JQuery
 * Bootstrap
-* js-grid for maintenance pages: http://js-grid.com/
+* Tabulator for maintenance pages: https://tabulator.info/
 * ChartJS: https://www.chartjs.org/
 * style sheet: https://bootswatch.com/4/
 

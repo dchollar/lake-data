@@ -1,8 +1,8 @@
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-const baseUri = location.href.substring(0, location.href.indexOf('public/'));
+const baseUri = appBaseUri("public/");
 
-$(document).ready(function () {
-    let documents = JSON.parse($('#documentList').val());
+appReady(function () {
+    let documents = JSON.parse(elementById("documentList").value);
     buildDocumentDiv(documents);
 });
 
@@ -83,5 +83,5 @@ function buildDocumentDiv(documents) {
         html += '</ul></div></div>';
     }
 
-    $('#documentDiv').html(html);
+    elementById("documentDiv").innerHTML = html;
 }

@@ -1,129 +1,104 @@
-$(function () {
+appReady(function () {
+    hideMessage();
+    const baseUri = appBaseUri("page/");
+    const endpoint = baseUri + "api/documents";
+    const timezone = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    const sites = selectValues(JSON.parse(elementById("siteOptions").value));
 
-    $("#message").text("").hide();
-
-    const baseUri = location.href.substring(0, location.href.indexOf('page/'));
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    let sites = JSON.parse($('#siteOptions').val());
-
-    $("#jsGrid").jsGrid({
-
-        height: "auto",
-        width: "100%",
-
-        filtering: false,
-        editing: true,
-        inserting: true,
-        sorting: true,
-        paging: false,
-        autoload: true,
-
-        controller: {
-            loadData: function (filter) {
-                $("#message").text("").hide();
-                return $.ajax({
-                    async: false,
-                    type: "GET",
-                    url: baseUri + "api/documents?timezone=" + timezone,
-                    data: filter,
-                    error: function (xhr) {
-                        $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                    }
-                });
-            },
-
-            insertItem: function (item) {
-                $("#message").text("").hide();
-                let formData = new FormData();
-                formData.append("siteId", item.siteId);
-                formData.append("path", item.path);
-                formData.append("title", item.title);
-                formData.append("document", item.file);
-
-                return $.ajax({
-                    async: false,
-                    method: "post",
-                    type: "POST",
-                    url: baseUri + "api/documents?timezone=" + timezone,
-                    data: formData,
-                    contentType: false,
-                    processData: false,
-                    error: function (xhr) {
-                        $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                    }
-                });
-            },
-
-            updateItem: function (item) {
-                $("#message").text("").hide();
-                let formData = new FormData();
-                formData.append("id", item.id);
-                formData.append("siteId", item.siteId);
-                formData.append("path", item.path);
-                formData.append("title", item.title);
-                if (item.file) {
-                    formData.append("document", item.file);
-                }
-
-                return $.ajax({
-                    async: false,
-                    method: "put",
-                    type: "PUT",
-                    url: baseUri + "api/documents/" + item.id + "?timezone=" + timezone,
-                    data: formData,
-                    contentType: false,
-                    processData: false,
-                    error: function (xhr) {
-                        $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                    }
-                });
-            },
-
-            deleteItem: function (item) {
-                $("#message").text("").hide();
-                return $.ajax({
-                    async: false,
-                    type: "DELETE",
-                    url: baseUri + "api/documents/" + item.id,
-                    error: function (xhr) {
-                        $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                    }
-                });
-            },
-        },
-
-        fields: [
-            {title: "Id", name: "id", type: "number", visible: false},
-            {title: "Site", name: "siteId", width: 100, type: "select", items: sites, valueField: "id", textField: "name", valueType: "number", validate: "required"},
-            {title: "Path", name: "path", type: "text", width: 200, validate: "required"},
-            {title: "Title", name: "title", type: "text", width: 100, validate: "required"},
-
+    const table = new Tabulator("#tabulatorDocument", {
+        ajaxURL: endpoint + "?timezone=" + timezone,
+        layout: "fitColumns",
+        height: "500px",
+        addRowPos: "top",
+        placeholder: "No documents found",
+        ajaxError: showGridError,
+        columns: [
+            {title: "Id", field: "id", visible: false},
+            {title: "Site", field: "siteId", width: 130, editor: "select", editorParams: {values: sites}, formatter: "lookup", formatterParams: sites, validator: "required"},
+            {title: "Path", field: "path", editor: "input", validator: "required"},
+            {title: "Title", field: "title", editor: "input", validator: "required"},
             {
                 title: "Document",
-                name: "file",
-                itemTemplate: function (value, item) {
-                    return "(" + item.fileSize + " KB)";
+                field: "file",
+                width: 180,
+                hozAlign: "center",
+                formatter: function (cell) {
+                    const row = cell.getRow().getData();
+                    const file = cell.getValue();
+                    if (file) {
+                        return file.name;
+                    }
+                    return row.fileSize ? "(" + row.fileSize + " KB)" : "Choose file";
                 },
-                insertTemplate: function () {
-                    return this.insertControl = $("<input>").prop("type", "file");
-                },
-                insertValue: function () {
-                    return this.insertControl[0].files[0];
-                },
-                editTemplate: function () {
-                    return this.editControl = $("<input>").prop("type", "file");
-                },
-                editValue: function () {
-                    return this.editControl[0].files[0];
-                },
-                align: "center",
-                width: 150
+                editor: fileEditor
             },
-
-            {title: "Last Changed", name: "lastUpdated", type: "text", filtering: false, editing: false, inserting: false, width: 75},
-            {type: "control"}
+            {title: "Last Changed", field: "lastUpdated", width: 140},
+            tabulatorActions(saveRow, deleteRow)
         ]
     });
 
-})
-;
+    elementById("addDocument").addEventListener("click", function () {
+        table.addRow({siteId: "", path: "", title: "", file: null, fileSize: 0}, true);
+    });
+
+    function fileEditor(cell, onRendered, success, cancel) {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = "application/pdf,.pdf";
+        input.addEventListener("change", function () {
+            success(input.files[0] || null);
+        });
+        onRendered(function () {
+            input.focus();
+        });
+        return input;
+    }
+
+    function buildFormData(data) {
+        const formData = new FormData();
+        if (data.id) {
+            formData.append("id", data.id);
+        }
+        formData.append("siteId", data.siteId);
+        formData.append("path", data.path);
+        formData.append("title", data.title);
+        if (data.file instanceof File) {
+            formData.append("document", data.file);
+        }
+        return formData;
+    }
+
+    async function saveRow(row) {
+        const data = row.getData();
+        if (!data.id && !(data.file instanceof File)) {
+            showMessage("Choose a document before saving.");
+            return;
+        }
+        try {
+            const isUpdate = Boolean(data.id);
+            const saved = await requestJson(
+                (isUpdate ? endpoint + "/" + data.id : endpoint) + "?timezone=" + timezone,
+                {method: isUpdate ? "PUT" : "POST", body: buildFormData(data)}
+            );
+            hideMessage();
+            row.update(saved);
+        } catch (error) {
+            showRequestError(error);
+        }
+    }
+
+    async function deleteRow(row) {
+        const data = row.getData();
+        if (!data.id) {
+            await row.delete();
+            return;
+        }
+        try {
+            await requestJson(endpoint + "/" + data.id, {method: "DELETE"});
+            hideMessage();
+            await row.delete();
+        } catch (error) {
+            showRequestError(error);
+        }
+    }
+});

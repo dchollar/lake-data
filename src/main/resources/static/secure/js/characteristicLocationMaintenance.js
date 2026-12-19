@@ -1,85 +1,84 @@
-$(function () {
-    $("#message").text("").hide();
+appReady(function () {
+    hideMessage();
+    const baseUri = appBaseUri("page/");
+    const endpoint = baseUri + "api/characteristicLocations";
+    const sites = selectValues(JSON.parse(elementById("siteOptions").value));
+    const locations = selectValues(JSON.parse(elementById("locationOptions").value));
+    const characteristics = selectValues(JSON.parse(elementById("characteristicOptions").value));
 
-    const baseUri = location.href.substring(0, location.href.indexOf('page/'));
-    let characteristics = JSON.parse($('#characteristicOptions').val());
-    let locations = JSON.parse($('#locationOptions').val());
-    let sites = JSON.parse($('#siteOptions').val());
-
-    $("#jsGrid").jsGrid({
-
-        height: "auto",
-        width: "100%",
-
-        filtering: false,
-        editing: false,
-        inserting: true,
-        sorting: true,
-        paging: false,
-        autoload: true,
-
-        controller: {
-            loadData: function (filter) {
-                $("#message").text("").hide();
-                return $.ajax({
-                    async: false,
-                    type: "GET",
-                    url: baseUri + "api/characteristicLocations",
-                    data: filter,
-                    error: function (xhr) {
-                        $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                    }
-                });
-            },
-
-            insertItem: function (item) {
-                $("#message").text("").hide();
-                return $.ajax({
-                    async: false,
-                    type: "POST",
-                    url: baseUri + "api/characteristicLocations",
-                    contentType: 'application/json; charset=UTF-8',
-                    data: JSON.stringify(item),
-                    error: function (xhr) {
-                        $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                    }
-                });
-            },
-
-            updateItem: $.noop,
-
-            deleteItem: function (item) {
-                $("#message").text("").hide();
-                return $.ajax({
-                    async: false,
-                    type: "DELETE",
-                    url: baseUri + "api/characteristicLocations/" + item.id,
-                    error: function (xhr) {
-                        $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                    }
-                });
-            },
-        },
-
-        fields: [
-            {title: "Id", name: "id", type: "number", visible: false},
-            {title: "Site", name: "siteId", editing: false, width: 150, type: "select", items: sites, valueField: "id", textField: "name", valueType: "number"},
-            {title: "Location", name: "locationId", editing: false, width: 150, type: "select", items: locations, valueField: "id", textField: "name", valueType: "number"},
+    const table = new Tabulator("#tabulatorCharacteristicLocation", {
+        ajaxURL: endpoint,
+        layout: "fitColumns",
+        height: "500px",
+        addRowPos: "top",
+        placeholder: "No characteristic locations found",
+        ajaxError: showGridError,
+        columns: [
+            {title: "Id", field: "id", visible: false},
+            {title: "Site", field: "siteId", formatter: "lookup", formatterParams: sites, editable: isNewRow, editor: "select", editorParams: {values: sites}, validator: "required"},
+            {title: "Location", field: "locationId", formatter: "lookup", formatterParams: locations, editable: isNewRow, editor: "select", editorParams: {values: locations}, validator: "required"},
+            {title: "Characteristic", field: "characteristicId", formatter: "lookup", formatterParams: characteristics, editable: isNewRow, editor: "select", editorParams: {values: characteristics}, validator: "required"},
             {
-                title: "Characteristic",
-                name: "characteristicId",
-                editing: false,
-                width: 150,
-                type: "select",
-                items: characteristics,
-                valueField: "id",
-                textField: "name",
-                valueType: "number"
-            },
-
-            {type: "control"}
+                title: "Actions",
+                width: 140,
+                hozAlign: "center",
+                headerSort: false,
+                formatter: function (cell) {
+                    const save = cell.getRow().getData().id ? "" : '<button class="btn btn-sm btn-primary me-1 tabulator-save" type="button">Save</button>';
+                    return save + '<button class="btn btn-sm btn-danger tabulator-delete" type="button">Delete</button>';
+                },
+                cellClick: function (event, cell) {
+                    if (event.target.classList.contains("tabulator-save")) {
+                        if (cell.getRow().validate() === true) {
+                            saveRow(cell.getRow());
+                        } else {
+                            showMessage("Correct the highlighted fields before saving.");
+                        }
+                    } else if (event.target.classList.contains("tabulator-delete")) {
+                        if (!cell.getRow().getData().id || window.confirm("Permanently delete this relationship?")) {
+                            deleteRow(cell.getRow());
+                        }
+                    }
+                }
+            }
         ]
     });
 
-})
-;
+    elementById("addCharacteristicLocation").addEventListener("click", function () {
+        table.addRow({siteId: "", locationId: "", characteristicId: ""}, true);
+    });
+
+    function isNewRow(cell) {
+        return !cell.getRow().getData().id;
+    }
+
+    async function saveRow(row) {
+        const data = row.getData();
+        if (data.id) {
+            return;
+        }
+        try {
+            const saved = await requestJson(endpoint, jsonOptions("POST", data));
+            hideMessage();
+            row.update(saved);
+        } catch (error) {
+            showRequestError(error);
+        }
+
+    }
+
+    async function deleteRow(row) {
+        const data = row.getData();
+        if (!data.id) {
+            await row.delete();
+            return;
+        }
+        try {
+            await requestJson(endpoint + "/" + data.id, {method: "DELETE"});
+            hideMessage();
+            await row.delete();
+        } catch (error) {
+            showRequestError(error);
+        }
+    }
+});

@@ -1,29 +1,29 @@
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-const baseUri = location.href.substring(0, location.href.indexOf('public/'));
+const baseUri = appBaseUri("public/");
 let siteId;
 let site;
 
-$(document).ready(function () {
+appReady(function () {
     // when the site changes go and get the document details for that site
     // based on the document details build the page based on the path of the document.
 
-    $('#sitesChoice').on('change', function () {
-        $("#message").text("").hide();
-        siteId = $(this).val();
+    elementById("sitesChoice").addEventListener("change", function () {
+        hideMessage();
+        siteId = this.value;
         findDocuments();
     });
 
-    $('#submitButton').on('click', function () {
-        $("#message").text("").hide();
+    elementById("submitButton").addEventListener("click", function () {
+        hideMessage();
         findDocuments();
 
     });
 });
 
-function findDocuments() {
+async function findDocuments() {
     if (siteId) {
-        let searchWord = $('#searchPhrase').val();
-        let category = $('#categoryPhrase').val();
+        let searchWord = elementById("searchPhrase").value;
+        let category = elementById("categoryPhrase").value;
         let url = baseUri + "public/api/sites/" + siteId + "/documents?timezone=" + timezone;
         if (searchWord) {
             url += "&searchWord=" + searchWord;
@@ -31,41 +31,27 @@ function findDocuments() {
         if (category) {
             url += "&category=" + category;
         }
-        getSite();
-        getDocuments(url);
+        await getSite();
+        await getDocuments(url);
     } else {
-        $('#documentDiv').html('');
+        elementById("documentDiv").innerHTML = "";
     }
 }
 
-function getSite() {
-    $.ajax({
-        async: false,
-        type: "GET",
-        url: baseUri + "public/api/sites/" + siteId,
-        dataType: "json",
-        success: function (aSite) {
-            site = aSite;
-        },
-        error: function (xhr) {
-            $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-        }
-    });
+async function getSite() {
+    try {
+        site = await requestJson(baseUri + "public/api/sites/" + siteId);
+    } catch (error) {
+        showRequestError(error);
+    }
 }
 
-function getDocuments(url) {
-    $.ajax({
-        async: false,
-        type: "GET",
-        url: url,
-        dataType: "json",
-        success: function (documents) {
-            buildResultDiv(documents);
-        },
-        error: function (xhr) {
-            $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-        }
-    });
+async function getDocuments(url) {
+    try {
+        buildResultDiv(await requestJson(url));
+    } catch (error) {
+        showRequestError(error);
+    }
 }
 
 function buildResultDiv(documents) {
@@ -139,5 +125,5 @@ function buildResultDiv(documents) {
         html += '</ul></div></div>';
     }
 
-    $('#documentDiv').html(html);
+    elementById("documentDiv").innerHTML = html;
 }

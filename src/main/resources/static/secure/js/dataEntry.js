@@ -1,104 +1,82 @@
 let siteId;
 let characteristicId;
 let selectedCharacteristic;
-const baseUri = location.href.substring(0, location.href.indexOf('page/'));
+const baseUri = appBaseUri("page/");
 
-$(document).ready(function () {
+appReady(function () {
 
-    $('#sitesChoice').on('change', function () {
-        $("#message").text("").hide();
-        siteId = $(this).val();
+    elementById("sitesChoice").addEventListener("change", function () {
+        hideMessage();
+        siteId = this.value;
         characteristicId = undefined;
         selectedCharacteristic = undefined;
-        $('#locationSelectionDiv').html('');
+        elementById("locationSelectionDiv").innerHTML = "";
         getCharacteristics();
     });
 
-    $('#characteristicsChoice').on('change', function () {
-        $("#message").text("").hide();
-        characteristicId = $(this).val();
-        $.ajax({
-            async: false,
-            type: "GET",
-            url: baseUri + "public/api/characteristics/" + characteristicId,
-            dataType: "json",
-            success: function (characteristic) {
-                selectedCharacteristic = characteristic;
-                if (selectedCharacteristic && siteId) {
-                    getLocations();
-                    buildValueDiv();
-                    buildDepthDiv();
-                } else {
-                    $('#locationSelectionDiv').html('');
-                }
-            },
-            error: function (response) {
-                console.log(response);
-                $('#locationSelectionDiv').html('');
+    elementById("characteristicsChoice").addEventListener("change", async function () {
+        hideMessage();
+        characteristicId = this.value;
+        try {
+            selectedCharacteristic = await requestJson(baseUri + "public/api/characteristics/" + characteristicId);
+            if (selectedCharacteristic && siteId) {
+                getLocations();
+                buildValueDiv();
+                buildDepthDiv();
+            } else {
+                elementById("locationSelectionDiv").innerHTML = "";
             }
-        });
-    });
-
-    $('#submitButton').on('click', function () {
-        $("#message").text("").hide();
-        if (siteId && characteristicId) {
-            let data = buildSubmitData();
-            $.ajax({
-                async: false,
-                type: "POST",
-                url: baseUri + "api/measurements",
-                contentType: 'application/json; charset=UTF-8',
-                data: JSON.stringify(data),
-                success: function () {
-                    alert("Your data has been saved.");
-                    window.location = "dataEntry";
-                },
-                error: function (xhr) {
-                    $("#message").text("There was an issue saving your data. Check your submission. " + xhr.responseJSON.errorMessage).show();
-                }
-            });
+        } catch (error) {
+            console.error(error);
+            elementById("locationSelectionDiv").innerHTML = "";
         }
     });
-})
-;
+
+    elementById("submitButton").addEventListener("click", async function () {
+        hideMessage();
+        if (siteId && characteristicId) {
+            let data = buildSubmitData();
+            try {
+                await requestJson(baseUri + "api/measurements", jsonOptions("POST", data));
+                alert("Your data has been saved.");
+                window.location = "dataEntry";
+            } catch (error) {
+                showMessage("There was an issue saving your data. Check your submission. " + error.message);
+            }
+        }
+    });
+});
 
 function buildSubmitData() {
     let value;
     let locationId;
     if (selectedCharacteristic.type !== 'EVENT') {
-        value = $('#valueField').val();
-        locationId = $('#locationsChoice').val();
+        value = elementById("valueField").value;
+        locationId = elementById("locationsChoice").value;
     }
     let depth;
     if (selectedCharacteristic.enableDepth) {
-        depth = $('#depthField').val();
+        depth = elementById("depthField").value;
     }
     return {
-        "collectionDate": $('#collectionDateField').val(),
+        "collectionDate": elementById("collectionDateField").value,
         "value": value,
         "depth": depth,
-        "comment": $('#commentField').val(),
+        "comment": elementById("commentField").value,
         "locationId": locationId,
         "siteId": siteId,
         "characteristicId": characteristicId,
-        "fundingSourceId": $('#fundingSourceChoice').val(),
+        "fundingSourceId": elementById("fundingSourceChoice").value,
     };
 }
 
-function getCharacteristics() {
+async function getCharacteristics() {
     if (siteId) {
-        $.ajax({
-            async: false,
-            type: "GET",
-            url: baseUri + "api/characteristics?siteId=" + siteId,
-            dataType: "json",
-            success: function (characteristics) {
-                buildCharacteristicsChoice(characteristics);
-            },
-            error: function (response) {
-                console.log(response);
-            }
-        });
+        try {
+            buildCharacteristicsChoice(await requestJson(baseUri + "api/characteristics?siteId=" + siteId));
+        } catch (error) {
+            console.error(error);
+        }
     } else {
         document.getElementById('characteristicsChoice').innerHTML = '';
     }
@@ -112,22 +90,15 @@ function buildCharacteristicsChoice(characteristics) {
     document.getElementById('characteristicsChoice').innerHTML = options;
 }
 
-function getLocations() {
+async function getLocations() {
     if (siteId && selectedCharacteristic && selectedCharacteristic.type !== 'EVENT') {
-        $.ajax({
-            async: false,
-            type: "GET",
-            url: baseUri + "public/api/sites/" + siteId + "/locations?characteristicId=" + characteristicId,
-            dataType: "json",
-            success: function (locations) {
-                buildLocationsChoice(locations);
-            },
-            error: function (response) {
-                console.log(response);
-            }
-        });
+        try {
+            buildLocationsChoice(await requestJson(baseUri + "public/api/sites/" + siteId + "/locations?characteristicId=" + characteristicId));
+        } catch (error) {
+            console.error(error);
+        }
     } else {
-        $('#locationSelectionDiv').html('');
+        elementById("locationSelectionDiv").innerHTML = "";
     }
 }
 
@@ -147,7 +118,7 @@ function buildLocationsChoice(locations) {
         locationOptions += '</option>';
     }
     locationOptions += '</select>';
-    $('#locationSelectionDiv').html(locationOptions);
+    elementById("locationSelectionDiv").innerHTML = locationOptions;
 }
 
 function buildValueDiv() {
@@ -161,7 +132,7 @@ function buildValueDiv() {
         divHtml += '<input id="valueField" type="number" required class="form-control">';
         divHtml += '</div>';
     }
-    $('#valueDiv').html(divHtml);
+    elementById("valueDiv").innerHTML = divHtml;
 }
 
 function buildDepthDiv() {
@@ -172,5 +143,5 @@ function buildDepthDiv() {
         divHtml += '<input id="depthField" type="number" required  class="form-control">';
         divHtml += '</div>';
     }
-    $('#depthDiv').html(divHtml);
+    elementById("depthDiv").innerHTML = divHtml;
 }

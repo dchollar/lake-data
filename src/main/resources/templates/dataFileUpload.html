@@ -12,25 +12,17 @@
 <body>
 
 <script>
-    function getLocations() {
-        $("#message").text("").hide();
+    async function getLocations() {
+        hideMessage();
         let siteId = document.getElementById("sitesChoice").value;
         if (siteId) {
-            $.ajax(
-                {
-                    type: "GET",
-                    url: "/public/api/sites/" + siteId + "/locations",
-                    dataType: "json",
-                    success: function (locations) {
-                        buildLocationsChoice(locations);
-                    },
-                    error: function (xhr) {
-                        $("#message").text("There was an issue with your request. " + xhr.responseJSON.errorMessage).show();
-                    }
-                });
+            try {
+                buildLocationsChoice(await requestJson(appBaseUri("page/") + "public/api/sites/" + siteId + "/locations"));
+            } catch (error) {
+                showRequestError(error);
+            }
         } else {
-            $('#locationsChoice').html('<option value=""></option>');
-            $("#locationsChoice").trigger('contentChanged');
+            elementById("locationsChoice").innerHTML = '<option value=""></option>';
         }
     }
 
@@ -47,8 +39,7 @@
             html += location.description;
             html += '</option>';
         }
-        $('#locationsChoice').html(html);
-        $("#locationsChoice").trigger('contentChanged');
+        elementById("locationsChoice").innerHTML = html;
     }
 </script>
 
