@@ -157,7 +157,7 @@ function buildResultSection(measurements) {
             resultHtml += ',';
             resultHtml += selectedLocation.longitude;
             resultHtml += '" target="_blank">';
-            resultHtml += '<i class="fas fa-map-marked-alt" style="font-size:24px"></i>';
+            resultHtml += '<i class="fa-solid fa-map-location-dot" style="font-size:24px"></i>';
             resultHtml += '</a>';
         }
     }
